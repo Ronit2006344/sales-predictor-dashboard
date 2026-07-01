@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales Predictor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-900 text-white min-h-screen p-6 font-sans">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // Pull standard reactive hooks directly out of the global React core scope
+        const { useState, useEffect, useRef } = React;
+
+        function SalesDashboard() {
+            // 1. Core Component States managing numbers and network states
+            const [tv, setTv] = useState(150);
+            const [radio, setRadio] = useState(40);
+            const [newspaper, setNewspaper] = useState(50);
+            const [prediction, setPrediction] = useState(null);
+            const [isLoading, setIsLoading] = useState(false);
+
+            // Ref objects to cleanly track the physical canvas space and Chart engine instantiation
+            const chartRef = useRef(null);
+            const chartInstance = useRef(null);
+
+            // 2. Lifecycle Hook mapping historical metrics into ChartJS on initialization
+            useEffect(() => {
+                const ctx = chartRef.current.getContext('2d');
+                
+                chartInstance.current = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                        datasets: [
+                            {
+                                label: 'TV Spend ($)',
+                                data: [230, 44, 17, 151, 180, 95, 25],
+                                backgroundColor: 'rgba(99, 102, 241, 0.75)',
+                                borderRadius: 6
+                            },
+                            {
+                                label: 'Radio Spend ($)',
+                                data: [38, 39, 46, 41, 20, 15, 60],
+                                backgroundColor: 'rgba(14, 165, 233, 0.75)',
+                                borderRadius: 6
+                            },
+                            {
+                                label: 'Generated Sales ($)',
+                                data: [122, 104, 120, 165, 140, 110, 85],
+                                backgroundColor: 'rgba(52, 211, 153, 0.85)',
+                                borderRadius: 6
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { labels: { color: '#9ca3af', font: { weight: 'bold' } } }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { color: '#9ca3af' } },
+                            y: { grid: { color: '#374151' }, ticks: { color: '#9ca3af' } }
+                        }
+                    }
+                });
+
+                // Clear instance configuration patterns if components get unmounted to handle garbage collection
+                return () => {
+                    if (chartInstance.current) chartInstance.current.destroy();
+                };
+            }, []);
+
+            // 3. Form Submission pipeline delivering parameters to the FastAPI local endpoint
+            const handlePredict = async (e) => {
+                e.preventDefault();
+                setIsLoading(true);
+
+                try {
+                    const response = await fetch('http://127.0.0.1:8000/predict', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 
+                            tv: parseFloat(tv), 
+                            radio: parseFloat(radio), 
+                            newspaper: parseFloat(newspaper) 
+                        })
+                    });
+
+                    const data = await response.json();
+                    setPrediction(data.predicted_sales);
+                } catch (error) {
+                    alert('Connection failure! Verify your local Uvicorn FastAPI backend process terminal state is active.');
+                    console.error(error);
+                } finally {
+                    setIsLoading(false);
+                }
+            };
+
+            // 4. View Template returned directly into the application DOM tree
+            return (
+                <div class="max-w-6xl mx-auto space-y-6">
+                    {/* Header Panel with Updated Title Content */}
+                    <header class="border-b border-gray-800 pb-4">
+                        <h1 class="text-3xl font-bold tracking-tight text-indigo-400">Sales Predictor</h1>
+                        <p class="text-gray-400 text-sm mt-1">State-driven predictive analytics & channel metrics</p>
+                    </header>
+
+                    {/* Content Architecture Layout Workspace */}
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        
+                        {/* Predictive Control Input Form Module */}
+                        <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 shadow-xl h-fit">
+                            <h2 class="text-xl font-bold mb-4 text-gray-200 flex items-center gap-2">🔮 Predictive Controls</h2>
+                            <form onSubmit={handlePredict} class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider">TV Budget ($)</label>
+                                    <input type="number" value={tv} onChange={(e) => setTv(e.target.value)} required step="0.01" class="mt-1 block w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider">Radio Budget ($)</label>
+                                    <input type="number" value={radio} onChange={(e) => setRadio(e.target.value)} required step="0.01" class="mt-1 block w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider">Newspaper Budget ($)</label>
+                                    <input type="number" value={newspaper} onChange={(e) => setNewspaper(e.target.value)} required step="0.01" class="mt-1 block w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                </div>
+                                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 px-4 rounded-lg font-bold transition duration-150">
+                                    {isLoading ? 'Computing Inference...' : 'Run React Inference'}
+                                </button>
+                            </form>
+
+                            {/* Conditional Execution Render Checking Block */}
+                            {prediction !== null && (
+                                <div class="mt-6 p-4 bg-indigo-950/40 border border-indigo-500/30 rounded-xl text-center">
+                                    <p class="text-xs font-bold text-indigo-400 uppercase tracking-widest">Model Forecasted Value</p>
+                                    <p class="text-3xl font-black text-emerald-400 mt-1">${prediction.toLocaleString()}</p>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Interactive Graph Metrics Module */}
+                        <div class="lg:col-span-2 bg-gray-800 p-6 rounded-xl border border-gray-700 shadow-xl flex flex-col justify-between">
+                            <div>
+                                <h2 class="text-xl font-bold text-gray-200 mb-1">Performance Tracking</h2>
+                                <p class="text-xs text-gray-400 mb-4">Historical comparison of advertising input values vs revenue metrics</p>
+                            </div>
+                            <div class="relative w-full h-64 md:h-72">
+                                <canvas ref={chartRef}></canvas>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            );
+        }
+
+        // Initialize Virtual Tree Compilation Mounting onto Target DOM Root Hook
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<SalesDashboard />);
+    </script>
+</body>
+</html>
